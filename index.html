@@ -18,7 +18,7 @@ p{min-height:1.4em;margin:16px 0 0}
 <body><form id="f" hidden><h1>What’s the word?</h1><div id="ask"><input id="w" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="The word"><button>Knock</button></div><div id="bar" hidden><i></i></div><p id="m" role="status"></p></form>
 <script>
 (async () => {
-  const D = {"salt":"tS6D7mSbW3gM2Ey5+A0oUg==","rounds":1500000,"check":"jkpjN5drKDA8he8vnfK5OGT3BHLvgoqjmOK1BKPhESP/5PA=","file":"game-876146d56e.bin","size":21119430}, $ = i => document.getElementById(i), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), here = /^(localhost|127\.|\[::1\])/.test(location.host);
+  const D = {"salt":"D2FI0LZRYVAo+q7lYUM/xA==","rounds":1500000,"check":"/OQsJMAAP058liERUzfLALJBM6a4t7s+O+XRyHbBMkkOdO8=","file":"game-b221e0c839.bin","size":21418371}, $ = i => document.getElementById(i), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), here = /^(localhost|127\.|\[::1\])/.test(location.host);
   if (location.protocol == 'http:' && !here) return location.replace('https://' + location.host + location.pathname + location.hash); // the lock and the microphone both need https
   const plain = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), kept = { get: () => { try { return localStorage.getItem('door') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('door', v) : localStorage.removeItem('door'); } catch { } } };
   const say = t => ($('m').textContent = t), open = async (key, b) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12)));
