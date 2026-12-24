@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>brycehollander.com</title>
+<meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<style>
+html,body{margin:0;height:100%;background:#0b0708;color:#f3e3c2;font:20px/1.4 Didot,"Bodoni 72",Georgia,serif}
+body{display:grid;place-items:center;background:radial-gradient(60vmax 44vmax at 50% 42%,#2a0f12,#0b0708 72%)}
+form{text-align:center;padding:24px;width:min(420px,calc(100vw - 48px))}
+h1{font-weight:400;font-size:clamp(30px,6vw,46px);margin:0 0 22px;color:#f0c65a}
+input{box-sizing:border-box;width:100%;padding:14px 18px;font:inherit;text-align:center;color:#fff4d8;background:#150a0b;border:2px solid #b98a35;border-radius:10px;outline:none}
+input:focus{box-shadow:0 0 0 3px #f0c65a55}
+button{margin-top:16px;padding:11px 34px;font:inherit;color:#2a0d08;background:linear-gradient(#ffdf8a,#d79f3a);border:0;border-radius:10px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff4d8;outline-offset:3px}
+p{min-height:1.4em;margin:16px 0 0}
+#bar{height:6px;border-radius:3px;background:#2b1516;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#f0c65a}
+.no{animation:no .35s}@keyframes no{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}
+[hidden]{display:none!important}@media (prefers-reduced-motion:reduce){.no{animation:none}}
+</style></head>
+<body><form id="f" hidden><h1>What’s the word?</h1><div id="ask"><input id="w" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="The word"><button>Knock</button></div><div id="bar" hidden><i></i></div><p id="m" role="status"></p></form>
+<script>
+(async () => {
+  const D = {"salt":"K0xU16FqPFR34Ov3uuPtTQ==","rounds":1500000,"check":"4M7zizSXkv8kFn7ln+z9WDY0Fg5GZSaI8N0zvkkEy9MBJjc=","file":"game-2fe7f102a3.bin","size":19378494}, $ = i => document.getElementById(i), b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), here = /^(localhost|127\.|\[::1\])/.test(location.host);
+  if (location.protocol == 'http:' && !here) return location.replace('https://' + location.host + location.pathname + location.hash); // the lock and the microphone both need https
+  const plain = s => s.toLowerCase().replace(/[^a-z0-9]/g, ''), kept = { get: () => { try { return localStorage.getItem('door') || ''; } catch { return ''; } }, set: v => { try { v ? localStorage.setItem('door', v) : localStorage.removeItem('door'); } catch { } } };
+  const say = t => ($('m').textContent = t), open = async (key, b) => new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.subarray(0, 12) }, key, b.subarray(12)));
+  const knock = async w => { const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(w), 'PBKDF2', false, ['deriveKey']), key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: b64(D.salt), iterations: D.rounds }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']); await open(key, b64(D.check)); return key; };
+  const come = async key => {
+    $('ask').hidden = true; $('bar').hidden = false; const bar = $('bar').firstChild; document.querySelector('h1').textContent = 'Come in.'; say('');
+    const r = await fetch(D.file); if (!r.ok) throw new Error('missing'); const all = new Uint8Array(D.size), rd = r.body.getReader(); let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; if (n + value.length > D.size) throw new Error('size'); all.set(value, n); n += value.length; bar.style.width = n / D.size * 100 + '%'; }
+    if (n != D.size) throw new Error('short'); const html = await new Response(new Blob([await open(key, all)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    document.open(); document.write(html); document.close();
+  };
+  const enter = async key => { try { await come(key); } catch (e) { console.warn(e); $('bar').hidden = true; document.querySelector('h1').textContent = 'Hold on.'; say('That didn’t load. Check the internet, then refresh the page.'); } };
+  let w = ''; try { w = plain(decodeURIComponent(location.hash.slice(1))); } catch { } if (location.hash) history.replaceState(null, '', location.pathname);
+  for (const v of [w, kept.get()]) if (v) try { const k = await knock(v); kept.set(v); $('f').hidden = false; return enter(k); } catch { }
+  $('f').hidden = false; $('w').focus(); let busy = false;
+  $('f').onsubmit = async e => { e.preventDefault(); const v = plain($('w').value); if (busy || !v) return; busy = true; say('…'); try { const k = await knock(v); kept.set(v); enter(k); } catch { busy = false; say('No.'); $('ask').className = ''; void $('ask').offsetWidth; $('ask').className = 'no'; $('w').select(); } };
+})();
+</script></body></html>
