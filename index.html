@@ -16,7 +16,7 @@
 *{box-sizing:border-box}
 html{background:#f7f7f5;color:#1b1b1a;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:20px 16px}
-main{width:min(100%,390px);text-align:center;background:white;padding:38px 34px;border:1px solid #e6e6e2;border-radius:20px;box-shadow:0 12px 36px #21211808,0 2px 6px #21211804}
+[hidden]{display:none!important}main{width:min(100%,390px);text-align:center;background:white;padding:38px 34px;border:1px solid #e6e6e2;border-radius:20px;box-shadow:0 12px 36px #21211808,0 2px 6px #21211804}
 svg{display:block;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;width:20px;height:20px;flex:none}
 .lock{width:46px;height:46px;display:grid;place-items:center;margin:auto;background:#f5f5f2;border:1px solid #ebebe7;border-radius:50%}
 .lock svg{width:22px;height:22px}
@@ -54,11 +54,12 @@ button:focus-visible{outline:2px solid #57655f;outline-offset:3px}
 <script>
 (()=>{
 'use strict';
-const pages=[{"salt":"/gAV6JlLHZjOQZA4I5zjEg==","rounds":1500000,"check":"Kvw4OI8qWtuXM7zLCz6RxlGdnAihpJiYXQnuYcXd6ogSNnc=","file":"game-99a39e6f9b.bin","size":21524290},{"salt":"LyNX7FLmu+c/ZAe40F5DvHUU5ovIjhUa","rounds":1500000,"check":"D2PEBn3lNbsTpEJn3kUIoe2pZnXP/+GGbZIxWew3dSAsuuJN","file":"vault/0c2504727c4560f5d47a7299d2dd7cfa.bin","size":648314}];
+const pages=[{"salt":"/gAV6JlLHZjOQZA4I5zjEg==","rounds":1500000,"check":"Kvw4OI8qWtuXM7zLCz6RxlGdnAihpJiYXQnuYcXd6ogSNnc=","file":"game-99a39e6f9b.bin","size":21524290},{"salt":"LyNX7FLmu+c/ZAe40F5DvHUU5ovIjhUa","rounds":1500000,"check":"D2PEBn3lNbsTpEJn3kUIoe2pZnXP/+GGbZIxWew3dSAsuuJN","file":"vault/fa5eb482705910e49dafb480c946f032.bin","size":648801}];
 const $=id=>document.getElementById(id), field=$('password'), login=$('login');
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 if(location.protocol==='http:'&&!local){location.replace('https://'+location.host+location.pathname+location.hash);return}
 const backstage=/\/new(\.html)?$/.test(location.pathname);
+const wasGallery=location.hash==='#gallery',previousView=wasGallery?history.state:null;
 let legacy='';
 if(location.hash){
  try{if(location.hash!=='#gallery')legacy=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -67,6 +68,79 @@ if(location.hash){
 if(!crypto.subtle||!window.DecompressionStream){$('msg').textContent='Please open this page in an updated browser.';return}
 const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const unseal=async(key,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},key,b.subarray(12)));
+// The cookie identifies one local record. Only this browser holds the key.
+const secure=location.protocol==='https:',cookieName=secure?'__Host-bh-view':'bh-preview';
+const ttl=30*24*60*60;
+function ticket(){
+ try{
+   const part=document.cookie.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='));
+   const value=part?.slice(cookieName.length+1);
+   return /^[0-9a-f]{32}$/.test(value)?value:''
+ }catch{return ''}
+}
+function cookie(value){
+ try{document.cookie=cookieName+'='+value+'; Max-Age='+(value?ttl:0)+'; Path=/; SameSite=Lax'+(secure?'; Secure':'')}catch{}
+}
+function access(op,token,record){
+ return new Promise((resolve,reject)=>{
+  let db,tx,complete=false;
+  const timeout=setTimeout(()=>{try{tx?.abort()}catch{}finish(false)},2500);
+  function finish(ok,data){
+   if(complete)return;
+   complete=true;clearTimeout(timeout);db?.close();
+   if(ok)resolve(data);else reject(Error('Local storage unavailable'))
+  }
+  try{
+   const open=indexedDB.open('bh-access',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('visits');
+   open.onerror=open.onblocked=()=>finish(false);
+   open.onsuccess=()=>{
+    db=open.result;
+    if(complete){db.close();return}
+    try{
+     tx=db.transaction('visits',op==='get'?'readonly':'readwrite');
+     const table=tx.objectStore('visits');
+     let request;
+     if(op==='save'){table.clear();request=table.put(record,token)}
+     else if(op==='forget')request=table.delete(token);
+     else request=table.get(token);
+     tx.oncomplete=()=>finish(true,request.result);
+     tx.onabort=tx.onerror=()=>finish(false)
+    }catch{try{tx?.abort()}catch{}finish(false)}
+   }
+  }catch{finish(false)}
+ })
+}
+async function forget(id){
+ if(!id)return;
+ if(ticket()===id)cookie('');
+ try{await access('forget',id)}catch{}
+}
+async function remember(key){
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ const until=Date.now()+ttl*1000;
+ try{
+  await access('save',id,{until,key});
+  cookie(id);
+  if(ticket()===id)return {id,until};
+  await forget(id)
+ }catch{}
+ return null
+}
+const current=visit=>!!visit&&ticket()===visit.id&&Date.now()<visit.until;
+async function recover(id){
+ let saved;
+ try{
+  saved=await access('get',id);
+  if(!saved||!Number.isSafeInteger(saved.until)||saved.until<=Date.now()||saved.key?.extractable!==false)throw Error('Expired');
+  await unseal(saved.key,b64(pages[1].check));
+ }catch{
+  await forget(id);
+  return null
+ }
+ return {page:pages[1],i:1,key:saved.key,visit:{id,until:saved.until}}
+}
+
 async function unlock(page,i,input){
  const s=i===0?input.toLowerCase().replace(/[^a-z0-9]/g,''):input.trim().toLowerCase();
  if(!s)throw Error('Empty');
@@ -87,18 +161,31 @@ async function load(key,{file,size},progress=()=>{},signal){
  if(n!==size)throw Error('Incomplete');
  return unseal(key,out)
 }
-async function show({key,page,i}){
+async function show({key,page,i,visit}){
  const bytes=await load(key,page,p=>$('progress').style.width=(p*100)+'%');
  const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
  let html=text.replace(/<title>[^<]*<\/title>/i,'<title>Bryce Hollander</title>');
  if(i===0&&backstage)html=html.replace('<head>','<head><script>window.NSNEW="web"<\/script>');
- if(i!==0)history.pushState({view:true},'',location.pathname+'#gallery');
+ let active=null;
+ if(i===1){
+  active=visit||await remember(key);
+  if(visit&&!current(visit))throw Error('Session ended');
+  history.replaceState(visit&&previousView?.view?previousView:{view:true},'',location.pathname+'#gallery')
+ }
  field.value='';
  document.open();
- if(i!==0)window.readPrivate=(entry,progress,signal)=>load(key,entry,progress,signal);
+ if(i===1){
+  window.readPrivate=(entry,progress,signal)=>load(key,entry,progress,signal);
+  window.gallerySession={
+   valid:()=>!active||current(active),
+   until:active?.until,
+   end:()=>forget(active?.id)
+  }
+ }
  document.write(html);
  document.close();
  document.title='Bryce Hollander'
+
 }
 let busy=false;
 function view(on){
@@ -125,6 +212,20 @@ async function enter(input,viaLink=false){
 }
 login.onsubmit=e=>{e.preventDefault();enter(field.value)};
 $('submit').disabled=false;
+async function resume(id){
+ wait(true);login.hidden=true;
+ try{
+  const route=await recover(id);
+  if(route&&current(route.visit)){await show(route);return}
+  wait(false)
+ }catch{
+  wait(false);
+  $('msg').textContent='Couldn’t open the gallery. Refresh or enter your password.'
+ }
+ login.hidden=false
+}
 if(legacy){enter(legacy,true);legacy=''}
+else if((!backstage||wasGallery)&&ticket())resume(ticket());
+
 })();
 </script></body></html>
