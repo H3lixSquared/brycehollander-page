@@ -59,7 +59,7 @@ const $=id=>document.getElementById(id), field=$('password'), login=$('login');
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 if(location.protocol==='http:'&&!local){location.replace('https://'+location.host+location.pathname+location.hash);return}
 const backstage=/\/new(\.html)?$/.test(location.pathname);
-const wantsList=/^\/list\/?$/.test(location.pathname)||location.hash==='#list';
+const wantsList=/^\/list(?:\/index\.html|\/)?$/.test(location.pathname)||location.hash==='#list';
 const wasGallery=location.hash==='#gallery',previousView=wasGallery?history.state:null;
 let legacy='';
 if(location.hash){
@@ -121,7 +121,7 @@ async function remember(key,i,token){
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const until=Date.now()+ttl*1000;
  try{
-  await access('save',id,{until,key,i,token});
+  await access('save',id,i===2?{until,key,i,token}:{until,key});
   cookie(id);
   if(ticket()===id)return {id,until};
   await forget(id)
