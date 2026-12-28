@@ -54,15 +54,16 @@ button:focus-visible{outline:2px solid #57655f;outline-offset:3px}
 <script>
 (()=>{
 'use strict';
-const pages=[{"salt":"/gAV6JlLHZjOQZA4I5zjEg==","rounds":1500000,"check":"Kvw4OI8qWtuXM7zLCz6RxlGdnAihpJiYXQnuYcXd6ogSNnc=","file":"game-99a39e6f9b.bin","size":21524290},{"salt":"LyNX7FLmu+c/ZAe40F5DvHUU5ovIjhUa","rounds":1500000,"check":"D2PEBn3lNbsTpEJn3kUIoe2pZnXP/+GGbZIxWew3dSAsuuJN","file":"vault/aaf054c5e2ae43a6fc7ab6a6b5c2babb.bin","size":1258879}];
+const pages=[{"salt":"/gAV6JlLHZjOQZA4I5zjEg==","rounds":1500000,"check":"Kvw4OI8qWtuXM7zLCz6RxlGdnAihpJiYXQnuYcXd6ogSNnc=","file":"game-99a39e6f9b.bin","size":21524290},{"salt":"LyNX7FLmu+c/ZAe40F5DvHUU5ovIjhUa","rounds":1500000,"check":"D2PEBn3lNbsTpEJn3kUIoe2pZnXP/+GGbZIxWew3dSAsuuJN","file":"vault/aaf054c5e2ae43a6fc7ab6a6b5c2babb.bin","size":1258879},{"salt":"dpWMymRzkIPYxntT34Whh3qkcBwHjWuk","rounds":650000,"check":"tFH4m66vTIQW+T5MM6Q8zXe4M9wM2iWFHqZG/1UQ84xfDmKp","api":"https://brycerecomp.com/api/bh-list","file":"vault/a8775b84c026b9d7722f648f4ff5e3ad.bin","size":292472}];
 const $=id=>document.getElementById(id), field=$('password'), login=$('login');
 const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
 if(location.protocol==='http:'&&!local){location.replace('https://'+location.host+location.pathname+location.hash);return}
 const backstage=/\/new(\.html)?$/.test(location.pathname);
+const wantsList=/^\/list\/?$/.test(location.pathname)||location.hash==='#list';
 const wasGallery=location.hash==='#gallery',previousView=wasGallery?history.state:null;
 let legacy='';
 if(location.hash){
- try{if(location.hash!=='#gallery')legacy=decodeURIComponent(location.hash.slice(1))}catch{}
+ try{if(!['#gallery','#list'].includes(location.hash))legacy=decodeURIComponent(location.hash.slice(1))}catch{}
  history.replaceState(null,'',location.pathname+location.search)
 }
 if(!crypto.subtle||!window.DecompressionStream){$('msg').textContent='Please open this page in an updated browser.';return}
@@ -116,11 +117,11 @@ async function forget(id){
  if(ticket()===id)cookie('');
  try{await access('forget',id)}catch{}
 }
-async function remember(key){
+async function remember(key,i,token){
  const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  const until=Date.now()+ttl*1000;
  try{
-  await access('save',id,{until,key});
+  await access('save',id,{until,key,i,token});
   cookie(id);
   if(ticket()===id)return {id,until};
   await forget(id)
@@ -133,12 +134,38 @@ async function recover(id){
  try{
   saved=await access('get',id);
   if(!saved||!Number.isSafeInteger(saved.until)||saved.until<=Date.now()||saved.key?.extractable!==false)throw Error('Expired');
-  await unseal(saved.key,b64(pages[1].check));
+  const i=saved.i===2?2:1;
+  if((wantsList&&i!==2)||(wasGallery&&i!==1))return null;
+  if(i===2&&!/^[a-f0-9]{64}$/.test(saved.token||''))throw Error('No session');
+  await unseal(saved.key,b64(pages[i].check));
  }catch{
   await forget(id);
   return null
  }
- return {page:pages[1],i:1,key:saved.key,visit:{id,until:saved.until}}
+ const i=saved.i===2?2:1;
+ return {page:pages[i],i,key:saved.key,token:saved.token,visit:{id,until:saved.until}}
+}
+
+async function listRequest(body,{signal,timeout=14000,keepalive=false}={}){
+ const ctrl=new AbortController(),cancel=()=>ctrl.abort(),timer=setTimeout(cancel,timeout);
+ if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
+ try{
+  const reply=await fetch(pages[2].api,{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
+    referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),signal:ctrl.signal,keepalive});
+  const obj=await reply.json();
+  if(!reply.ok)throw Object.assign(new Error('Service unavailable'),{status:reply.status,reason:obj.error});
+  return obj
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
+}
+async function openList(input){
+ const page=pages[2];
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(input.trim().toLowerCase()),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(page.salt),hash:'SHA-256',iterations:page.rounds},base,256);
+ const proof=Array.from(new Uint8Array(bits),v=>v.toString(16).padStart(2,'0')).join('');
+ const response=await listRequest({op:'open',proof});
+ const key=await crypto.subtle.importKey('raw',b64(response.key),'AES-GCM',false,['decrypt']);
+ await unseal(key,b64(page.check));
+ return {page,i:2,key,token:response.token}
 }
 
 async function unlock(page,i,input){
@@ -150,7 +177,7 @@ async function unlock(page,i,input){
  return {page,i,key}
 }
 async function load(key,{file,size},progress=()=>{},signal){
- const response=await fetch(file,{signal,credentials:'omit',mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer'});
+ const response=await fetch('/'+file,{signal,credentials:'omit',mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer'});
  if(!response.ok||!response.body)throw Error('Unavailable');
  const out=new Uint8Array(size), reader=response.body.getReader();
  let n=0;
@@ -161,19 +188,28 @@ async function load(key,{file,size},progress=()=>{},signal){
  if(n!==size)throw Error('Incomplete');
  return unseal(key,out)
 }
-async function show({key,page,i,visit}){
+async function show({key,page,i,visit,token}){
  const bytes=await load(key,page,p=>$('progress').style.width=(p*100)+'%');
  const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
  let html=text.replace(/<title>[^<]*<\/title>/i,'<title>Bryce Hollander</title>');
  if(i===0&&backstage)html=html.replace('<head>','<head><script>window.NSNEW="web"<\/script>');
  let active=null;
- if(i===1){
-  active=visit||await remember(key);
+ if(i>0){
+  active=visit||await remember(key,i,token);
   if(visit&&!current(visit))throw Error('Session ended');
-  history.replaceState(visit&&previousView?.view?previousView:{view:true},'',location.pathname+'#gallery')
+  if(i===2)history.replaceState({list:true},'',location.pathname+'#list');
+  else history.replaceState(visit&&previousView?.view?previousView:{view:true},'',(wantsList?'/':location.pathname)+'#gallery')
  }
  field.value='';
  document.open();
+ if(i===2){
+  window.familySession={
+   valid:()=>!active||current(active),
+   until:active?.until,
+   api:(message,opts)=>listRequest({...message,token},opts),
+   end:async()=>{listRequest({op:'close',token},{keepalive:true,timeout:4000}).catch(()=>{});await forget(active?.id)}
+  }
+ }
  if(i===1){
   window.readPrivate=(entry,progress,signal)=>load(key,entry,progress,signal);
   window.gallerySession={
@@ -205,8 +241,16 @@ async function enter(input,viaLink=false){
  if(!input.trim()){$('msg').textContent='Enter your password.';field.focus();return}
  wait(true);view(false);field.blur();
  let route;
- try{route=await Promise.any(pages.slice(0,viaLink?1:pages.length).map((page,i)=>unlock(page,i,input)))}
- catch{wait(false);if(!viaLink){$('msg').textContent='Incorrect password. Try again.';field.setAttribute('aria-invalid','true');field.focus();field.select()}return}
+ try{route=await Promise.any(pages.slice(0,viaLink?1:2).map((page,i)=>unlock(page,i,input)))}
+ catch{
+   if(viaLink){wait(false);return}
+   try{route=await openList(input)}catch(error){
+    wait(false);const wrong=error.status===401;
+    $('msg').textContent=wrong?'Incorrect password. Try again.':error.status===429?'Too many tries. Try again later.':'Couldn’t connect. Please try again.';
+    if(wrong){field.setAttribute('aria-invalid','true');field.focus();field.select()}
+    return
+   }
+ }
  input='';field.value='';
  try{await show(route)}catch{wait(false);$('msg').textContent='Couldn’t load the page. Please try again.'}
 }
@@ -220,7 +264,7 @@ async function resume(id){
   wait(false)
  }catch{
   wait(false);
-  $('msg').textContent='Couldn’t open the gallery. Refresh or enter your password.'
+  $('msg').textContent='Refresh or enter your password.'
  }
  login.hidden=false
 }

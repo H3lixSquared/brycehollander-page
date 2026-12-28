@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bryce Hollander</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#f7f7f5">
+<meta property="og:title" content="Bryce Hollander">
+<meta property="og:site_name" content="Bryce Hollander">
+<meta name="twitter:title" content="Bryce Hollander">
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html{background:#f7f7f5;color:#1b1b1a;font:16px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:20px 16px}
+[hidden]{display:none!important}main{width:min(100%,390px);text-align:center;background:white;padding:38px 34px;border:1px solid #e6e6e2;border-radius:20px;box-shadow:0 12px 36px #21211808,0 2px 6px #21211804}
+svg{display:block;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;fill:none;width:20px;height:20px;flex:none}
+.lock{width:46px;height:46px;display:grid;place-items:center;margin:auto;background:#f5f5f2;border:1px solid #ebebe7;border-radius:50%}
+.lock svg{width:22px;height:22px}
+h1{font-size:26px;line-height:1.2;font-weight:600;letter-spacing:-.9px;margin:17px 0 26px}
+.field{display:flex;align-items:center;border-radius:11px;border:1px solid #cccfcf;background:white;transition:border-color .2s,box-shadow .2s}
+.field:focus-within{border-color:#595956;box-shadow:0 0 0 3px #1b1b1810}
+button,input{appearance:none;-webkit-appearance:none;background:transparent;border:0;color:inherit;font:inherit;padding:0;margin:0;border-radius:10px}
+input{min-width:0;width:100%;height:49px;padding:0 0 0 15px;outline:0}
+input::placeholder{color:#787976}
+button{display:grid;place-items:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #57655f;outline-offset:3px}
+#eye{width:48px;height:46px;flex:none;color:#636460}
+#submit{width:100%;margin-top:14px;color:white;background:#1b1b1a;height:50px;font-size:15.5px;font-weight:550;letter-spacing:-.22px;position:relative;overflow:hidden}
+#submit:hover{background:#31312e}
+#submit:disabled{cursor:progress;opacity:.8}
+#progress{background:#afb4ac;position:absolute;left:0;bottom:0;height:3px;width:0}
+#msg,noscript{font-size:14px;color:#9c3027;display:block;text-align:left;margin:12px 1px 0}
+#msg:empty,[hidden]{display:none!important}
+@media(max-width:440px){main{padding:33px 24px}h1{font-size:25px}}
+@media(max-height:440px){body{padding:12px 16px}main{padding-block:21px}h1{margin:0 0 20px}.lock{display:none}}
+</style></head>
+<body><main>
+<div class="lock" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11.5" rx="2.5"/><path d="M7.5 10V7a4.5 4.5 0 019 0v3M12 15v2"/></svg></div>
+<h1>Bryce Hollander</h1>
+<form id="login" method="post" novalidate>
+<div class="field">
+<input id="password" type="password" placeholder="Password" aria-label="Password" aria-describedby="msg" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" required maxlength="512">
+<button type="button" id="eye" aria-label="Show password" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3.1"/><path d="M4 3l16 18" id="slash" style="display:none"/></svg></button>
+</div>
+<p id="msg" role="alert"></p>
+<button id="submit" type="submit" disabled><span id="label">Continue</span><span id="progress"></span></button>
+</form>
+<noscript>Turn on JavaScript to continue.</noscript>
+</main>
+<script>
+(()=>{
+'use strict';
+const pages=[{"salt":"/gAV6JlLHZjOQZA4I5zjEg==","rounds":1500000,"check":"Kvw4OI8qWtuXM7zLCz6RxlGdnAihpJiYXQnuYcXd6ogSNnc=","file":"game-99a39e6f9b.bin","size":21524290},{"salt":"LyNX7FLmu+c/ZAe40F5DvHUU5ovIjhUa","rounds":1500000,"check":"D2PEBn3lNbsTpEJn3kUIoe2pZnXP/+GGbZIxWew3dSAsuuJN","file":"vault/aaf054c5e2ae43a6fc7ab6a6b5c2babb.bin","size":1258879},{"salt":"dpWMymRzkIPYxntT34Whh3qkcBwHjWuk","rounds":650000,"check":"tFH4m66vTIQW+T5MM6Q8zXe4M9wM2iWFHqZG/1UQ84xfDmKp","api":"https://brycerecomp.com/api/bh-list","file":"vault/a8775b84c026b9d7722f648f4ff5e3ad.bin","size":292472}];
+const $=id=>document.getElementById(id), field=$('password'), login=$('login');
+const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+if(location.protocol==='http:'&&!local){location.replace('https://'+location.host+location.pathname+location.hash);return}
+const backstage=/\/new(\.html)?$/.test(location.pathname);
+const wantsList=/^\/list\/?$/.test(location.pathname)||location.hash==='#list';
+const wasGallery=location.hash==='#gallery',previousView=wasGallery?history.state:null;
+let legacy='';
+if(location.hash){
+ try{if(!['#gallery','#list'].includes(location.hash))legacy=decodeURIComponent(location.hash.slice(1))}catch{}
+ history.replaceState(null,'',location.pathname+location.search)
+}
+if(!crypto.subtle||!window.DecompressionStream){$('msg').textContent='Please open this page in an updated browser.';return}
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const unseal=async(key,b)=>new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.subarray(0,12)},key,b.subarray(12)));
+// The cookie identifies one local record. Only this browser holds the key.
+const secure=location.protocol==='https:',cookieName=secure?'__Host-bh-view':'bh-preview';
+const ttl=30*24*60*60;
+function ticket(){
+ try{
+   const part=document.cookie.split(';').map(s=>s.trim()).find(s=>s.startsWith(cookieName+'='));
+   const value=part?.slice(cookieName.length+1);
+   return /^[0-9a-f]{32}$/.test(value)?value:''
+ }catch{return ''}
+}
+function cookie(value){
+ try{document.cookie=cookieName+'='+value+'; Max-Age='+(value?ttl:0)+'; Path=/; SameSite=Lax'+(secure?'; Secure':'')}catch{}
+}
+function access(op,token,record){
+ return new Promise((resolve,reject)=>{
+  let db,tx,complete=false;
+  const timeout=setTimeout(()=>{try{tx?.abort()}catch{}finish(false)},2500);
+  function finish(ok,data){
+   if(complete)return;
+   complete=true;clearTimeout(timeout);db?.close();
+   if(ok)resolve(data);else reject(Error('Local storage unavailable'))
+  }
+  try{
+   const open=indexedDB.open('bh-access',1);
+   open.onupgradeneeded=()=>open.result.createObjectStore('visits');
+   open.onerror=open.onblocked=()=>finish(false);
+   open.onsuccess=()=>{
+    db=open.result;
+    if(complete){db.close();return}
+    try{
+     tx=db.transaction('visits',op==='get'?'readonly':'readwrite');
+     const table=tx.objectStore('visits');
+     let request;
+     if(op==='save'){table.clear();request=table.put(record,token)}
+     else if(op==='forget')request=table.delete(token);
+     else request=table.get(token);
+     tx.oncomplete=()=>finish(true,request.result);
+     tx.onabort=tx.onerror=()=>finish(false)
+    }catch{try{tx?.abort()}catch{}finish(false)}
+   }
+  }catch{finish(false)}
+ })
+}
+async function forget(id){
+ if(!id)return;
+ if(ticket()===id)cookie('');
+ try{await access('forget',id)}catch{}
+}
+async function remember(key,i,token){
+ const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+ const until=Date.now()+ttl*1000;
+ try{
+  await access('save',id,{until,key,i,token});
+  cookie(id);
+  if(ticket()===id)return {id,until};
+  await forget(id)
+ }catch{}
+ return null
+}
+const current=visit=>!!visit&&ticket()===visit.id&&Date.now()<visit.until;
+async function recover(id){
+ let saved;
+ try{
+  saved=await access('get',id);
+  if(!saved||!Number.isSafeInteger(saved.until)||saved.until<=Date.now()||saved.key?.extractable!==false)throw Error('Expired');
+  const i=saved.i===2?2:1;
+  if((wantsList&&i!==2)||(wasGallery&&i!==1))return null;
+  if(i===2&&!/^[a-f0-9]{64}$/.test(saved.token||''))throw Error('No session');
+  await unseal(saved.key,b64(pages[i].check));
+ }catch{
+  await forget(id);
+  return null
+ }
+ const i=saved.i===2?2:1;
+ return {page:pages[i],i,key:saved.key,token:saved.token,visit:{id,until:saved.until}}
+}
+
+async function listRequest(body,{signal,timeout=14000,keepalive=false}={}){
+ const ctrl=new AbortController(),cancel=()=>ctrl.abort(),timer=setTimeout(cancel,timeout);
+ if(signal?.aborted)cancel();else signal?.addEventListener('abort',cancel,{once:true});
+ try{
+  const reply=await fetch(pages[2].api,{method:'POST',redirect:'error',credentials:'omit',cache:'no-store',
+    referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),signal:ctrl.signal,keepalive});
+  const obj=await reply.json();
+  if(!reply.ok)throw Object.assign(new Error('Service unavailable'),{status:reply.status,reason:obj.error});
+  return obj
+ }finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}
+}
+async function openList(input){
+ const page=pages[2];
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(input.trim().toLowerCase()),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:b64(page.salt),hash:'SHA-256',iterations:page.rounds},base,256);
+ const proof=Array.from(new Uint8Array(bits),v=>v.toString(16).padStart(2,'0')).join('');
+ const response=await listRequest({op:'open',proof});
+ const key=await crypto.subtle.importKey('raw',b64(response.key),'AES-GCM',false,['decrypt']);
+ await unseal(key,b64(page.check));
+ return {page,i:2,key,token:response.token}
+}
+
+async function unlock(page,i,input){
+ const s=i===0?input.toLowerCase().replace(/[^a-z0-9]/g,''):input.trim().toLowerCase();
+ if(!s)throw Error('Empty');
+ const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(s),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:b64(page.salt),iterations:page.rounds},base,{name:'AES-GCM',length:256},false,['decrypt']);
+ await unseal(key,b64(page.check));
+ return {page,i,key}
+}
+async function load(key,{file,size},progress=()=>{},signal){
+ const response=await fetch('/'+file,{signal,credentials:'omit',mode:'same-origin',redirect:'error',referrerPolicy:'no-referrer'});
+ if(!response.ok||!response.body)throw Error('Unavailable');
+ const out=new Uint8Array(size), reader=response.body.getReader();
+ let n=0;
+ for(;;){const {done,value}=await reader.read();if(done)break;
+  if(n+value.length>size){await reader.cancel();throw Error('Invalid size')}
+  out.set(value,n);n+=value.length;progress(n/size)
+ }
+ if(n!==size)throw Error('Incomplete');
+ return unseal(key,out)
+}
+async function show({key,page,i,visit,token}){
+ const bytes=await load(key,page,p=>$('progress').style.width=(p*100)+'%');
+ const text=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+ let html=text.replace(/<title>[^<]*<\/title>/i,'<title>Bryce Hollander</title>');
+ if(i===0&&backstage)html=html.replace('<head>','<head><script>window.NSNEW="web"<\/script>');
+ let active=null;
+ if(i>0){
+  active=visit||await remember(key,i,token);
+  if(visit&&!current(visit))throw Error('Session ended');
+  if(i===2)history.replaceState({list:true},'',location.pathname+'#list');
+  else history.replaceState(visit&&previousView?.view?previousView:{view:true},'',(wantsList?'/':location.pathname)+'#gallery')
+ }
+ field.value='';
+ document.open();
+ if(i===2){
+  window.familySession={
+   valid:()=>!active||current(active),
+   until:active?.until,
+   api:(message,opts)=>listRequest({...message,token},opts),
+   end:async()=>{listRequest({op:'close',token},{keepalive:true,timeout:4000}).catch(()=>{});await forget(active?.id)}
+  }
+ }
+ if(i===1){
+  window.readPrivate=(entry,progress,signal)=>load(key,entry,progress,signal);
+  window.gallerySession={
+   valid:()=>!active||current(active),
+   until:active?.until,
+   end:()=>forget(active?.id)
+  }
+ }
+ document.write(html);
+ document.close();
+ document.title='Bryce Hollander'
+
+}
+let busy=false;
+function view(on){
+ field.type=on?'text':'password';$('slash').style.display=on?'':'none';
+ $('eye').setAttribute('aria-pressed',String(on));$('eye').setAttribute('aria-label',on?'Hide password':'Show password')
+}
+$('eye').onclick=()=>{view(field.type==='password');field.focus({preventScroll:true})};
+field.oninput=()=>{$('msg').textContent='';field.removeAttribute('aria-invalid')};
+function wait(on){
+ busy=on;field.readOnly=on;
+ $('eye').disabled=$('submit').disabled=on;
+ $('label').textContent=on?'Opening…':'Continue';
+ login.setAttribute('aria-busy',String(on));$('msg').textContent='';$('progress').style.width='0'
+}
+async function enter(input,viaLink=false){
+ if(busy)return;
+ if(!input.trim()){$('msg').textContent='Enter your password.';field.focus();return}
+ wait(true);view(false);field.blur();
+ let route;
+ try{route=await Promise.any(pages.slice(0,viaLink?1:2).map((page,i)=>unlock(page,i,input)))}
+ catch{
+   if(viaLink){wait(false);return}
+   try{route=await openList(input)}catch(error){
+    wait(false);const wrong=error.status===401;
+    $('msg').textContent=wrong?'Incorrect password. Try again.':error.status===429?'Too many tries. Try again later.':'Couldn’t connect. Please try again.';
+    if(wrong){field.setAttribute('aria-invalid','true');field.focus();field.select()}
+    return
+   }
+ }
+ input='';field.value='';
+ try{await show(route)}catch{wait(false);$('msg').textContent='Couldn’t load the page. Please try again.'}
+}
+login.onsubmit=e=>{e.preventDefault();enter(field.value)};
+$('submit').disabled=false;
+async function resume(id){
+ wait(true);login.hidden=true;
+ try{
+  const route=await recover(id);
+  if(route&&current(route.visit)){await show(route);return}
+  wait(false)
+ }catch{
+  wait(false);
+  $('msg').textContent='Refresh or enter your password.'
+ }
+ login.hidden=false
+}
+if(legacy){enter(legacy,true);legacy=''}
+else if((!backstage||wasGallery)&&ticket())resume(ticket());
+
+})();
+</script></body></html>
